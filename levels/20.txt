@@ -1,0 +1,11 @@
+size = 7
+start = 48
+cheese = 5
+solved = 1
+walls = d39113b92aa82aac42a82ed12c6a9100156c2802d3d446c56
+memory = ......s...sens..essnw.essenneessseneseesnweeeneen
+goal = reach
+limit = 25
+turns = 2
+free = 106 157 37
+hint = 106 121 157 153

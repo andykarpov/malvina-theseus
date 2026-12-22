@@ -1,0 +1,11 @@
+size = 8
+start = 24
+cheese = 46
+solved = 1
+walls = b97913d7a816c413c28393aabaa8028682a802838282ac42a82a8116c46eec47
+memory = .sweeswwseen.eswennw..snsnnnw.snenssw.esnnswn..wnnwnnwwwnnnnnnnw
+goal = visit
+turns = 2
+free = 50 133
+marks = 4 30 43
+hint = 50 118 133 122

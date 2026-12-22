@@ -1,0 +1,11 @@
+size = 6
+start = 26
+cheese = 28
+solved = 1
+walls = d5553b93d382ac1286c16803905042c45456
+memory = ..............es...snes.een...enwwww
+goal = delay
+limit = 44
+turns = 1
+free = 14 49
+hint = 14 109
