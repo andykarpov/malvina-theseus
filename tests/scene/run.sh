@@ -15,9 +15,13 @@ echo "run = /disk/Programs/Terminal.mvx" > $D/autostart.cfg
 mcopy -o -i $D/disk.img $D/autostart.cfg ::System/Settings/autostart.cfg
 END=$(python3 tests/scene/script.py "$SDK/tools/typekeys.py" 2>&1 >$D/keys.txt)
 (cd $D && timeout 280 "$SDK/../src/emu/build/malvina-emu" --rom "$SDK/../build/sdk/loader.rom" --disk disk.img \
-	--frames $END --script keys.txt --quiet > emu.log 2>&1) || { tail $D/emu.log; exit 1; }
+	--frames $END --script keys.txt --midi midi.txt --wav sound.wav --quiet > emu.log 2>&1) || { tail $D/emu.log; exit 1; }
 if grep -i 'panic\|illegal\|crash' $D/emu.log; then exit 1; fi
 cmp $D/14-stop1.png $D/14-stop2.png || { echo 'FAIL: после «Стоп» что-то движется'; exit 1; }
 cmp -s $D/02-step0.png $D/02-step2.png && { echo 'FAIL: «Шаг» ничего не двигает'; exit 1; }
 cmp -s $D/07-hover.png $D/08-wall.png && { echo 'FAIL: стенка не ставится'; exit 1; }
+cmp $D/15-left.png $D/17-again.png || { echo 'FAIL: второй запуск показывает другой стол'; exit 1; }
+cmp -s $D/17-again.png $D/18-forgot.png && { echo 'FAIL: «Забыть всё» ничего не меняет'; exit 1; }
+mtype -i $D/disk.img ::System/Settings/theseus.cfg
+python3 tests/scene/sound.py $D/midi.txt $D/sound.wav docs/music/table.mid
 echo "scene $L OK, $END кадров"

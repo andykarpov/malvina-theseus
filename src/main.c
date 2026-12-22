@@ -8,7 +8,11 @@
 #include "gfx.h"
 #include "wm.h"
 #include "locale.h"
+#include "dos.h"
+#include "snd.h"
 #include "mouse.h"
+#include "state.h"
+#include "music.h"
 #include "art.h"
 
 #define W 800
@@ -29,9 +33,12 @@ static int eng;                                         /* система не �
 
 static th_t t;
 static int q, rq, bx, by, kind;                         /* клетка поля, клетка реле, угол поля, номер размера */
-static int start, run, speed, last, quit;               /* клетка старта; идёт; скорость 0..2; ходов в прошлом забеге */
+static int run, last, quit;                             /* идёт; ходов в прошлом забеге */
+static st_opt opt = { 0, 0, 80, 60 };                   /* то, что хранится: старт, скорость, громкость */
+#define start opt.start
+#define speed opt.speed
 static int face = 2, face0;                             /* куда смотрит: 0..7 по 45 градусов, 0 - на север */
-static int anim, bump, from;                            /* идёт шаг из from */
+static int anim, bump, from, thud;                      /* идёт шаг из from; удар о стену ещё не прозвучал */
 static uint32_t t0, now;                                /* мкс */
 static uint8_t trail[TH_MAX * TH_MAX + 1];
 static int ntrail;
@@ -42,6 +49,44 @@ static int ghost = -1;                                  /* клетка * 4 + с
 static int down = -1;                                   /* нажатая кнопка */
 static int dlg, dsize, dfill;                           /* окно «Новое поле» */
 static uint32_t frames, worst, late;                    /* для --log */
+
+/* ---------- звук: два потока, реле и всё остальное ---------- */
+static int16_t *wave;
+static mv_stream_t *voice[2];                           /* нет голоса - играем молча */
+static void sound_open(void)
+{
+	static const uint32_t LEN[2] = { 1600, 13000 };
+	for (int i = 0; i < 2; i++) { struct mv_stream_new n = { sizeof n, SND_RATE, 1, MV_SND_S16, LEN[i], 0 }; voice[i] = mv_snd_open(&n); }
+}
+static void sound(int k, int vol)                       /* vol: 0..256 */
+{
+	mv_stream_t *v = voice[k != S_RELAY];
+	if (!v || !opt.loud) return;
+	mv_snd_drop(v);
+	vol = vol * opt.loud / 100;
+	mv_snd_volume(v, (uint32_t)vol, (uint32_t)vol);
+	mv_snd_write(v, wave + snds[k].at, (uint32_t)snds[k].n, 0);
+}
+
+/* ---------- стол и настройки ---------- */
+#define CFG "/disk/System/Settings/theseus.cfg"
+static int cfg_read(void)
+{
+	char s[ST_MAX];
+	int f = open(CFG, O_RDONLY), n = f < 0 ? 0 : (int)read(f, s, sizeof s - 1);
+	if (f >= 0) close(f);
+	if (n <= 0) return 0;
+	s[n] = 0;
+	return st_load(&t, &opt, s);
+}
+static void cfg_write(void)
+{
+	char s[ST_MAX];
+	int n = st_save(&t, &opt, s), f = open(CFG, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (f < 0) return;                              /* диск только для чтения: играть это не мешает */
+	(void)!write(f, s, (size_t)n);
+	close(f);
+}
 
 /* ---------- рисунки: Theseus.dat (tools/mkart.py), полоса за полосой в видеопамять ---------- */
 static int get(int f, void *p, int32_t n)
@@ -69,7 +114,8 @@ static int load_all(void)
 {
 	uint32_t id;
 	uint16_t *zip = malloc(PACK_MAX * 2), *raw = malloc((size_t)SHEET_W * BAND * 2);
-	int f = open(DAT, O_RDONLY), ok = f >= 0 && zip && raw && bg && sheet && back && get(f, &id, 4) && id == ART_ID &&
+	wave = malloc(SND_ALL * 2L);
+	int f = open(DAT, O_RDONLY), ok = f >= 0 && zip && raw && wave && bg && sheet && back && get(f, &id, 4) && id == ART_ID && get(f, wave, SND_ALL * 2L) &&
 	        load(f, bg, W, H, MV_FMT_RGB565, zip, raw) && load(f, sheet, SHEET_W, SHEET_H, MV_FMT_ARGB4444, zip, raw);
 	if (f >= 0) close(f);
 	free(zip); free(raw);
@@ -256,7 +302,10 @@ static void pose(void)                                  /* px, py, face по в�
 		} else if (p < turn) face = (face0 + side * (int)((uint32_t)by8 * p / turn)) & 7;
 		else {
 			int s = (int)((uint32_t)q * ((p - turn) >> 8) / ((all - turn) >> 8));
-			if (bump) s = (s < q / 2 ? s : q - s) / 3;      /* до стены и назад */
+			if (bump) {                                     /* до стены и назад */
+				if (thud && s >= q / 2) { thud = 0; sound(S_BUMP, 200); }
+				s = (s < q / 2 ? s : q - s) / 3;
+			}
 			face = to;
 			x += DX[t.dir] * s; y += DY[t.dir] * s;
 		}
@@ -275,8 +324,10 @@ static void step(void)
 	if (!ntrail) trail[ntrail++] = t.at;
 	int r = th_step(&t);
 	if (r == TH_CHEESE && from == t.at) { run = 0; return; }
-	bump = r == TH_BUMP;
+	bump = thud = r == TH_BUMP;
 	anim = 1;
+	sound(S_RELAY, 150);
+	if (!bump) sound(S_MOTOR, 60);
 	t0 = now;
 	if (!bump && t.mode == TH_RECALL && ntrail <= TH_MAX * TH_MAX) trail[ntrail++] = t.at;
 	if (t.mode == TH_SEARCH) ntrail = 0;                    /* пунктир - только путь по памяти */
@@ -288,6 +339,7 @@ static void landed(void)                                /* шаг кончилс
 		run = 0;
 		last = (int)t.moves;
 		note = T("Сыр найден!", "Cheese found!");
+		sound(S_CHEESE, 200);
 	}
 	paint(cx(from) - q / 2 - 8, cy(from) - q / 2 - 8, q + 16, q + 16);
 	if (t.mode == TH_RECALL) paint(cx(t.at) - q / 2 - 8, cy(t.at) - q / 2 - 8, q + 16, q + 16);
@@ -349,7 +401,7 @@ static void act(int b)
 	case B_FORGET: th_forget(&t); last = 0; place(start); paint_all(); break;
 	case B_FIELD: run = 0; dlg = 1; dsize = kind; dfill = 1; ghost = -1; paint_all(); break;
 	case B_EXIT: quit = 1; break;
-	case D_OK: dlg = 0; field(TH_MIN + dsize, dfill); paint_all(); break;
+	case D_OK: dlg = 0; field(TH_MIN + dsize, dfill); paint_all(); cfg_write(); break;
 	case D_NO: dlg = 0; paint_all(); break;
 	default:
 		if (b < D_FILL) dsize = b - D_SIZE;
@@ -379,6 +431,7 @@ static void press(int x, int y)
 	if ((s = slot_at(x, y)) >= 0) {
 		int c = s / 4, d = s & 3;
 		th_wall(&t, c, d, !(t.wall[c] >> d & 1));
+		sound(S_WALL, 200);
 		note = 0;
 		if (run && th_dist(&t, t.at, t.cheese) < 0) { run = 0; note = T("К сыру нет пути", "No way to the cheese"); paint_button(B_RUN); }
 		paint_slot(s);
@@ -449,8 +502,11 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	if (log_on) printf("load %lu ms\n", (unsigned long)(((uint32_t)mv_time_us() - now) / 1000));
-	field(TH_MIN, 1);
-	if (log_on) field(TH_MIN, 0), th_maze(&t, 4);           /* тесту - всегда одно и то же поле */
+	sound_open();
+	if (cfg_read()) { measure(); place(start); }
+	else { field(TH_MIN, 1); if (log_on) field(TH_MIN, 0), th_maze(&t, 4); }        /* тесту - всегда одно и то же поле */
+	mus_open(opt.tune);
+	mus_play(MUS_TABLE);
 	paint_all();
 
 	static struct mv_event e;
@@ -463,8 +519,8 @@ int main(int argc, char **argv)
 			else if (move) moved(e.type == MV_EV_BUTTON_DOWN || e.type == MV_EV_BUTTON_UP ? e.x : mx, e.type == MV_EV_BUTTON_DOWN || e.type == MV_EV_BUTTON_UP ? e.y : my), move = 0;
 			if (e.type == MV_EV_CLOSE) quit = 1;
 			else if (e.type == MV_EV_RESIZE) { scr = mv_win_surface(win); paint_all(); }
-			else if (e.type == MV_EV_FOCUS_OUT) { if (run) act(B_RUN); }
-			else if (e.type == MV_EV_FOCUS_IN) { mv_win_fullscreen(win, 1); scr = mv_win_surface(win); }
+			else if (e.type == MV_EV_FOCUS_OUT) { mus_hold(1); if (run) act(B_RUN); }
+			else if (e.type == MV_EV_FOCUS_IN) { mus_hold(0); mv_win_fullscreen(win, 1); scr = mv_win_surface(win); }
 			else if (e.type == MV_EV_BUTTON_DOWN && e.button == 1) press(e.x, e.y);
 			else if (e.type == MV_EV_BUTTON_UP && e.button == 1) release(e.x, e.y);
 			else if (e.type == MV_EV_KEY_DOWN) key(e.key);
@@ -487,6 +543,9 @@ int main(int argc, char **argv)
 		}
 		if (!anim) landed();
 	}
+	cfg_write();
+	mus_close();
+	if (log_on) printf("music late %lu us\n", (unsigned long)mus_late);
 	if (log_on) printf("frames %lu worst %lu us late %lu last %d\n", (unsigned long)frames, (unsigned long)worst, (unsigned long)late, last);
 	mv_win_close(win);
 	return 0;
