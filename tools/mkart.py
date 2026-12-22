@@ -103,6 +103,15 @@ def pics():
     yield 'lampon', lambda p: (p.circ(0, 0, 13, L['lamp'], 0, op=.3), p.circ(0, 0, 8, L['lamp'])), -14, -14, 28, 28
     for nm, w, h in (('wide', 188, 32), ('half', 91, 32), ('opt', 140, 36), ('big', 140, 40)):
         for st, c in (('', 'url(#btn)'), ('d', '#4a0c0a'), ('o', L['off'])): yield f'b{nm}{st}', (lambda p, w=w, h=h, c=c: p.rect(1, 1, w - 2, h - 2, c, 8)), 0, 0, w, h
+    def speaker(p, c):
+        if c: p.rect(1, 1, 42, 30, c, 8, 0)
+        p.g(20, 16); p.path('M-9 -4H-4L3 -10V10L-4 4H-9Z', L['text'], 1); p.path('M7 -5Q11 0 7 5M11 -9Q18 0 11 9', sw=2, ink=L['text']); p.end()
+    yield 'speaker', lambda p: speaker(p, None), 0, 0, 44, 32
+    yield 'speakerd', lambda p: speaker(p, L['off']), 0, 0, 44, 32
+    yield 'sounddlg', lambda p: p.rect(1, 1, 398, 248, 'url(#panel)', 12), 0, 0, 400, 250
+    yield 'track', lambda p: p.rect(1, 1, 200, 10, L['off'], 5), 0, 0, 202, 12
+    yield 'level', lambda p: p.rect(1, 1, 200, 10, 'url(#wall)', 5), 0, 0, 202, 12
+    yield 'knob', lambda p: p.circ(0, 0, 11, 'url(#wall)'), -13, -13, 26, 26
     yield 'dialog', lambda p: p.rect(1, 1, 498, 328, 'url(#panel)', 12), 0, 0, 500, 330
     for i, n in enumerate((5, 6, 7, 8)):
         for st, c in (('', L['off']), ('on', L['btn'][0])):
@@ -110,6 +119,25 @@ def pics():
                 p.rect(1, 1, 96, 116, c, 8); q = 70 / n
                 for j in range(n + 1): p.path(f'M{14+j*q:.1f} 12V82M14 {12+j*q:.1f}H84', sw=1.2, ink=L['lamp'])
             yield f'card{i}{st}', card, 0, 0, 98, 118
+
+
+RATE = 16000
+
+
+def sounds():
+    """Звуки считаются формулами: S16, моно, 16 кГц."""
+    rng = np.random.default_rng(1950); t = lambda s: np.arange(int(RATE * s)) / RATE
+    ring = lambda t, f, d: np.sin(2 * np.pi * f * t) * np.exp(-t / d)
+    noise = lambda t, d, k=1: np.convolve(rng.standard_normal(len(t)), np.ones(k) / k, 'same') * np.exp(-t / d)
+    out = {}
+    a = t(.045); b = np.maximum(a - .012, 0); out['relay'] = noise(a, .002) + .7 * ring(a, 2900, .004) + (a > .012) * (.6 * noise(b, .002) + .5 * ring(b, 2100, .005))   # якорь: удар и отскок
+    a = t(.11); out['bump'] = ring(a, 190, .03) + .6 * ring(a, 1450, .012) + .5 * noise(a, .006, 3)
+    a = t(.09); out['wall'] = ring(a, 520, .02) + .6 * ring(a, 1240, .012) + .4 * noise(a, .004, 2)
+    a = t(.2); out['motor'] = (np.sign(np.sin(2 * np.pi * 96 * a)) * .4 + np.sin(2 * np.pi * 192 * a + np.sin(2 * np.pi * 24 * a)) + .15 * noise(a, 9, 4)) * np.sin(np.pi * a / .2)
+    a = t(.75); out['cheese'] = sum((a >= s) * ring(np.maximum(a - s, 0), f, .22) * (1 + .3 * np.sin(2 * np.pi * f * 2.76 * np.maximum(a - s, 0))) for s, f in ((0, 880), (.11, 1174.7), (.22, 1480), (.33, 1760)))
+    for k, v in out.items():
+        n = len(v); v = v * np.minimum(1, np.minimum(np.arange(n) / 8, (n - 1 - np.arange(n)) / 160)); out[k] = (v / np.abs(v).max() * 26000).round().astype(int)
+    return out
 
 
 def main(out):
@@ -123,13 +151,15 @@ def main(out):
     H = y + row; p = Pen('lab')
     for n, f, ox, oy, w, h in every:
         p.raw(f'<svg x="{at[n][0]}" y="{at[n][1]}" width="{w}" height="{h}" viewBox="{ox} {oy} {w} {h}">'); f(p); p.raw('</svg>')
-    pics2, m2 = bands(to4444(pixels(p, W, H))); body = np.array(back + pics2, dtype='>u2').tobytes()
+    pics2, m2 = bands(to4444(pixels(p, W, H))); snd = sounds()
+    wave = np.concatenate(list(snd.values())); body = wave.astype('>i2').tobytes() + np.array(back + pics2, dtype='>u2').tobytes()
     with open(os.path.join(out, 'Theseus.dat'), 'wb') as f: f.write(struct.pack('>I', zlib.crc32(body)) + body)
     with open(os.path.join(out, 'art.h'), 'w') as f:
         f.write('#include <stdint.h>\nstruct art { int16_t x, y, w, h, ox, oy; };\nenum {\n' + ''.join(f'\tA_{e[0].upper()},\n' for e in every)
-                + f'\tA_N }};\nextern const struct art art[A_N];\n#define SHEET_W {W}\n#define SHEET_H {H}\n#define BAND {BAND}\n#define PACK_MAX {max(m1, m2)}\n#define ART_ID 0x{zlib.crc32(body):08x}u\n#define A_KIND (A_CELL1 - A_CELL0)      /* картинок на один размер поля */\n#define A_RKIND (A_RELAYOFF1 - A_RELAYOFF0)\n')
+                + f'\tA_N }};\nextern const struct art art[A_N];\n#define SHEET_W {W}\n#define SHEET_H {H}\nenum {{ ' + ', '.join('S_' + k.upper() for k in snd) + f', S_N }};\nextern const struct sound {{ int32_t at, n; }} snds[S_N];\n#define SND_RATE {RATE}\n#define SND_ALL {len(wave)}\n#define BAND {BAND}\n#define PACK_MAX {max(m1, m2)}\n#define ART_ID 0x{zlib.crc32(body):08x}u\n#define A_KIND (A_CELL1 - A_CELL0)      /* картинок на один размер поля */\n#define A_RKIND (A_RELAYOFF1 - A_RELAYOFF0)\n')
     with open(os.path.join(out, 'art.c'), 'w') as f:
         f.write('#include "art.h"\nconst struct art art[A_N] = {\n' + ''.join(f'\t{{ {at[n][0]}, {at[n][1]}, {w}, {h}, {ox}, {oy} }},\n' for n, _, ox, oy, w, h in every) + '};\n')
+        at2 = np.cumsum([0] + [len(v) for v in snd.values()]); f.write('const struct sound snds[S_N] = { ' + ', '.join(f'{{ {a}, {len(v)} }}' for a, v in zip(at2, snd.values())) + ' };\n')
     print(f'art: {len(every)} картинок, лист {W} x {H}, Theseus.dat {len(body) // 1024} КБ')
 
 

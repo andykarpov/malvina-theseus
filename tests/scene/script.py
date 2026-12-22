@@ -7,8 +7,10 @@ def shot(f, n): out.append(f'{f} shot {n}.png')
 def click(f, x, y): go(f, x, y); go(f + 3, x, y, 1); go(f + 7, x, y)
 def drag(f, a, b): go(f, *a); go(f + 3, *a, 1); go(f + 9, (a[0] + b[0]) // 2, (a[1] + b[1]) // 2, 1); go(f + 15, *b, 1); go(f + 20, *b)
 def key(f, k): out.extend((f'{f} key down {k}', f'{f + 3} key up {k}'))
-r = subprocess.run([sys.executable, sys.argv[1], '600', '/disk/Programs/Games/Theseus.mvx --log'], capture_output=True, text=True, check=True)
-out += r.stdout.splitlines()
+def start(f):
+    r = subprocess.run([sys.executable, sys.argv[1], str(f), '/disk/Programs/Games/Theseus.mvx --log'], capture_output=True, text=True, check=True)
+    out.extend(r.stdout.splitlines())
+start(600)
 RUN, STEP, FAST, START, FORGET, FIELD, EXIT = (680, 406), (630, 444), (728, 444), (680, 482), (680, 520), (630, 558), (728, 558)
 AWAY = (400, 18)
 T = 1500
@@ -23,5 +25,8 @@ drag(T, (78, 526), (286, 318)); drag(T + 30, (494, 110), (78, 110)); go(T + 55, 
 click(T, *RUN); go(T + 9, *AWAY); T += 1200; shot(T, '10-dragged-found')
 click(T + 5, *FIELD); go(T + 14, *AWAY); shot(T + 25, '11-dialog'); click(T + 30, 571, 250); click(T + 42, 250, 344); click(T + 54, 320, 418); go(T + 64, *AWAY); shot(T + 80, '12-empty8'); T += 90
 click(T, *RUN); go(T + 9, *AWAY); shot(T + 200, '13-run8'); key(T + 210, 44); shot(T + 230, '14-stop1'); shot(T + 260, '14-stop2'); T += 270
-click(T, *FORGET); go(T + 9, *AWAY); shot(T + 20, '15-forgot'); click(T + 25, *EXIT); shot(T + 110, '16-exit'); T += 120
+click(T, 770, 18); go(T + 9, *AWAY); shot(T + 20, '19-sound'); drag(T + 25, (450, 252), (410, 252)); drag(T + 50, (490, 300), (430, 300)); go(T + 75, *AWAY); shot(T + 85, '20-quieter'); click(T + 90, 400, 376); T += 110
+click(T, *START); go(T + 9, *AWAY); shot(T + 25, '15-left'); click(T + 30, *EXIT); shot(T + 130, '16-exit'); T += 140
+start(T); T += 500; go(T - 50, *AWAY); shot(T, '17-again')                       # второй запуск: тот же стол с той же памятью
+click(T + 5, *FORGET); go(T + 14, *AWAY); shot(T + 30, '18-forgot'); click(T + 35, *EXIT); T += 140
 print('\n'.join(out)); print(T, file=sys.stderr)

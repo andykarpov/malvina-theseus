@@ -211,6 +211,14 @@ def main(th='lab'):
     mouse(p, 340, 268, 1.7); cheese(p, 470, 266, 1.7); p.text(400, 338, 'Мышь дошла по старой памяти', 15, p.t['dim'], 'middle', False)
     btn(p, 200, 362, 190, 40, 'Ещё раз', 16); btn(p, 410, 362, 190, 40, 'Дальше', 16); p.save('10-win')
 
+    def speaker(p, x, y, k=1):
+        p.g(x, y, k); p.path('M-9 -4H-4L3 -10V10L-4 4H-9Z', p.t['text'], 1); p.path('M7 -5Q11 0 7 5M11 -9Q18 0 11 9', sw=2, ink=p.t['text']); p.end()
+    p = Pen(th); bench(p); head(p, 'Тесей'); p.text(740, 24, 'Стол 5 × 5', 14, p.t['dim'], 'end', False); speaker(p, 770, 18)
+    board(p, m); panel(p, m, 1, (), BTN); dialog(p, 200, 170, 400, 250, 'Звук'); speaker(p, 770, 18)
+    for i, (s, v) in enumerate((('Музыка', 60), ('Звуки', 80))):
+        y = 252 + i * 48; p.text(230, y + 5, s, 15); p.rect(330, y - 5, 200, 10, p.t['off'], 5); p.rect(330, y - 5, 2 * v, 10, 'url(#wall)', 5); p.circ(330 + 2 * v, y, 11, 'url(#wall)'); p.text(576, y + 5, f'{v}', 14, p.t['dim'], 'end', False)
+    btn(p, 330, 356, 140, 40, 'Готово', 16); p.save('12-sound')
+
     big = Pen('lab'); big.rect(0, 0, 760, 230, '#30343c', sw=0)
     for i, s in enumerate(('lab', 'cartoon', 'blueprint')):
         p = Pen(s); c = p.t; p.rect(3, 3, 90, 90, c['cell'] if i else c['bg2'], 20, 4)

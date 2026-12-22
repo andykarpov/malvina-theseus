@@ -2,7 +2,9 @@
  * после перестановки стенок находит снова. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "mouse.h"
+#include "state.h"
 
 static uint32_t seed = 1;
 static uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
@@ -52,6 +54,24 @@ int main(void)
 		th_resize(&t, TH_MAX);
 		th_resize(&t, n);
 		for (int c = 0; c < n * n; c++) CHECK(t.wall[c] == a.wall[c]);
+	}
+	for (uint32_t s = 0; s < 400; s++) {                                    /* сохранение: туда и обратно; испорченное не роняет */
+		char a[ST_MAX], b[ST_MAX];
+		th_t u;
+		st_opt o = { 1, (int)(s % 3), 30, 40 }, p = { 0, 0, 80, 70 };
+		th_init(&t, TH_MIN + (int)(s % 4));
+		th_maze(&t, s);
+		t.cheese = (uint8_t)(t.n * t.n - 1);
+		run(&t, 1);
+		int len = st_save(&t, &o, a);
+		CHECK(len < ST_MAX && st_load(&u, &p, a) && st_save(&u, &p, b) == len && !strcmp(a, b) && u.at == 1 && u.mode == TH_RECALL);
+		for (int k = 0; k < 40; k++) {
+			strcpy(b, a);
+			b[rnd((uint32_t)len)] = (char)rnd(256);
+			if (k % 4 == 0) b[rnd((uint32_t)len)] = 0;
+			if (st_load(&u, &p, b)) CHECK(u.n >= TH_MIN && u.n <= TH_MAX && u.cheese < u.n * u.n && u.at < u.n * u.n);
+			CHECK(p.speed >= 0 && p.speed < 3 && p.loud >= 0 && p.loud <= 100);
+		}
 	}
 	th_init(&t, 5);
 	CHECK(!th_wall(&t, 0, TH_N, 0) && th_wall(&t, 0, TH_E, 1) && (t.wall[1] >> TH_W & 1));

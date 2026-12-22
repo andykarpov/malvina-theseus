@@ -4,7 +4,8 @@
 записать туда. SDK — соседний репозиторий `../karabas-go-core-malvina/sdk` (или `SDK=путь`).
 
 - `make` — `build/Theseus.mvx`; `make check` — правила на ПК, доли секунды; `make sketches` — эскизы.
-- `make image` — образ `build/theseus.img` из готового демо-образа ядра (его не пересобирает); `make scene` — стол мышью в
+- Игра ставится только из «Каталога программ» на SD2, в образ системы не входит. `make card` — файлы для карты
+  (`build/card/malvina`), `make image` — ещё карта `build/sd2.img` и копия демо-образа `build/system.img` (его не пересобирает); `make scene` — стол мышью в
   эмуляторе, ~8 с, кадры `build/scene`; `tests/scene/run.sh en` — то же по-английски.
 - `make disk` / `make shot` / `make run` обновляют демо-образ в репозитории ядра: не запускать, пока там чужая
   незаконченная работа.
