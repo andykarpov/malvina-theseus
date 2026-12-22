@@ -1,0 +1,11 @@
+size = 7
+start = 21
+cheese = 47
+solved = 1
+walls = bd11393c10006a9282812a868402c43c52a97c156ac5547d6
+memory = .....................s......ees......eesw.....e..
+goal = reach
+limit = 28
+turns = 1
+free = 17 118 1
+hint = 17 86

@@ -35,8 +35,14 @@ image: card
 	MTOOLS_SKIP_CHECK=1 mcopy -s -i build/sd2.img build/card/malvina ::
 check:
 	tests/rules/run.sh
+	tests/levels/run.sh
+# подобрать уровни заново (минуты): перепишет levels/*.txt; make levels N=24 - только один
+levels:
+	@mkdir -p build/tests levels
+	gcc -O2 -Wall -Wextra -Isrc -Itools -o build/tests/genlevels tools/genlevels.c src/puzzle.c src/state.c src/mouse.c
+	build/tests/genlevels levels $(N)
 scene:
 	tests/scene/run.sh
 sketches:
 	python3 tools/sketch.py
-.PHONY: card image check scene sketches
+.PHONY: levels card image check scene sketches

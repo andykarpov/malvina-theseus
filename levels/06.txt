@@ -1,0 +1,11 @@
+size = 5
+start = 6
+cheese = 19
+solved = 0
+walls = b9393aa86aac03ac3842d46d6
+memory = .........................
+goal = delay
+limit = 43
+turns = 1
+free = 89
+hint = 89 73

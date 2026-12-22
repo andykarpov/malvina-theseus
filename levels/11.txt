@@ -1,0 +1,11 @@
+size = 6
+start = 25
+cheese = 22
+solved = 1
+walls = bd1553c3ad1296c3eac11696bc692bc55446
+memory = ..........essweensesen.w.en.........
+goal = reach
+limit = 4
+turns = 1
+free = 85 106
+hint = 85 62

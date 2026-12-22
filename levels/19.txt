@@ -1,0 +1,11 @@
+size = 7
+start = 14
+cheese = 40
+solved = 1
+walls = d513913912e82aaac3c42aa90152842c2968385003c4456c6
+memory = ..sw...eesn...nnes..snwseeesnnwnnswnwnww..nnnwn..
+goal = delay
+limit = 48
+turns = 1
+free = 138 106 121
+hint = 106 134

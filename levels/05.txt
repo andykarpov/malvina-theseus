@@ -1,0 +1,11 @@
+size = 5
+start = 10
+cheese = 18
+solved = 0
+walls = 93953ac2928786a8103ac6c46
+memory = .........................
+goal = visit
+turns = 1
+free = 29 45
+marks = 7
+hint = 29 42

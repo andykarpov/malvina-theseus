@@ -1,0 +1,11 @@
+size = 6
+start = 3
+cheese = 32
+solved = 1
+walls = b93d53aeeb96c13aab94040283a906ec4447
+memory = .eeees..n.sw.en.ss...esw...esn...www
+goal = visit
+turns = 2
+free = 50 101
+marks = 25 5
+hint = 50 90 101 106
