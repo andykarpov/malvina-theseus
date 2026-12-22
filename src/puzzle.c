@@ -38,7 +38,7 @@ static int numbers(const char *s, const char *name, int *to, int max)   /* ск�
 
 int pz_load(pz_level *p, const char *s)
 {
-	st_opt o = { 0, 0, 0, 0 };
+	st_opt o = { 0, 0, 0, 0, 0 };
 	const char *g = line(s, "goal");
 	memset(p, 0, sizeof *p);
 	if (!g || !st_load(&p->t, &o, s)) return 0;

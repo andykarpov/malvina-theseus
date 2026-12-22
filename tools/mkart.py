@@ -90,6 +90,11 @@ def pics():
                 f'<rect x="{r[0]}" y="{r[1]}" width="{r[2]}" height="{r[3]}" rx="3" fill="{L["lamp"]}" fill-opacity=".4" stroke="{L["ink"]}" stroke-width="2" stroke-dasharray="5 4"/>'))):
             yield f'{nm}h{i}', (lambda p, f=f, q=q, t=t: f(p, (2, -t / 2, q - 4, t), t)), 0, -8, q, 16
             yield f'{nm}v{i}', (lambda p, f=f, q=q, t=t: f(p, (-t / 2, 2, t, q - 4), t)), -8, 0, 16, q
+        yield f'freeh{i}', (lambda p, q=q, t=t: p.rect(2, -t / 2 - 2, q - 4, t + 4, L['lamp'], 4, 2)), 0, -10, q, 20
+        yield f'freev{i}', (lambda p, q=q, t=t: p.rect(-t / 2 - 2, 2, t + 4, q - 4, L['lamp'], 4, 2)), -10, 0, 20, q
+        yield f'crumbs{i}', (lambda p, k=k: S.crumbs(p, 0, 0, k * 1.5)), -h, -h, 2 * h, 2 * h
+        yield f'eaten{i}', (lambda p, k=k: S.crumbs(p, 0, 0, k * 1.5, True)), -h, -h, 2 * h, 2 * h
+        yield f'dome{i}', (lambda p, k=k: S.dome(p, 0, 0, k * 1.05)), -h, -h, 2 * h, 2 * h
         yield f'cheese{i}', (lambda p, k=k: S.cheese(p, 0, 0, k * 1.1)), -h, -h, 2 * h, 2 * h
         for d in range(4): yield f'arrow{i}{d}', (lambda p, d=d, q=q: S.arrow(p, 0, 0, d, q * .27, L['arrow'], .55)), -h, -h, 2 * h, 2 * h
         m = int(70 * k) + 2
@@ -101,7 +106,7 @@ def pics():
     yield 'dot', lambda p: p.circ(0, 0, 3, L['lamp'], 0), -4, -4, 8, 8
     yield 'lampoff', lambda p: p.circ(0, 0, 8, L['off']), -14, -14, 28, 28
     yield 'lampon', lambda p: (p.circ(0, 0, 13, L['lamp'], 0, op=.3), p.circ(0, 0, 8, L['lamp'])), -14, -14, 28, 28
-    for nm, w, h in (('wide', 188, 32), ('half', 91, 32), ('opt', 140, 36), ('big', 140, 40)):
+    for nm, w, h in (('wide', 188, 32), ('half', 91, 32), ('opt', 140, 36), ('big', 140, 40), ('win', 190, 40), ('menu', 270, 44)):
         for st, c in (('', 'url(#btn)'), ('d', '#4a0c0a'), ('o', L['off'])): yield f'b{nm}{st}', (lambda p, w=w, h=h, c=c: p.rect(1, 1, w - 2, h - 2, c, 8)), 0, 0, w, h
     def speaker(p, c):
         if c: p.rect(1, 1, 42, 30, c, 8, 0)
@@ -112,6 +117,11 @@ def pics():
     yield 'track', lambda p: p.rect(1, 1, 200, 10, L['off'], 5), 0, 0, 202, 12
     yield 'level', lambda p: p.rect(1, 1, 200, 10, 'url(#wall)', 5), 0, 0, 202, 12
     yield 'knob', lambda p: p.circ(0, 0, 11, 'url(#wall)'), -13, -13, 26, 26
+    yield 'tag', lambda p: p.rect(1, 1, 32, 19, 'url(#btn)', 6, 1.6), 0, 0, 34, 21
+    for nm, s in (('ru', 'Тесей'), ('en', 'Theseus')): yield f'title{nm}', (lambda p, s=s: p.text(0, 58, s, 68 if s[0] == 'Т' else 62)), 0, 0, 340, 78
+    yield 'windlg', lambda p: (p.rect(1, 1, 458, 248, 'url(#panel)', 12), S.mouse(p, 170, 98, 1.7), S.cheese(p, 300, 96, 1.7)), 0, 0, 460, 250
+    yield 'lcard', lambda p: p.rect(1, 1, 102, 98, '#332222', 8), 0, 0, 104, 100
+    yield 'lcardo', lambda p: p.rect(1, 1, 102, 98, L['off'], 8), 0, 0, 104, 100
     yield 'dialog', lambda p: p.rect(1, 1, 498, 328, 'url(#panel)', 12), 0, 0, 500, 330
     for i, n in enumerate((5, 6, 7, 8)):
         for st, c in (('', L['off']), ('on', L['btn'][0])):
@@ -144,6 +154,8 @@ def main(out):
     p = Pen('lab'); S.bench(p); p.rect(-4, -4, 808, 40, 'url(#panel)')
     p.rect(S.BX - 13, S.BY - 13, S.BS + 26, S.BS + 26, L['table'], 12); p.rect(S.PX, 46, S.PW, 544, 'url(#panel)', 10)
     back, m1 = bands(to565(pixels(p, 800, 600)))
+    p = Pen('lab'); S.bench(p); m = S.Maze(5, 4, 3); S.board(p, m, False, box=(430, 130, 330), who=False); S.mouse(p, 300, 520, 1.5, -8)
+    more, m3 = bands(to565(pixels(p, 800, 600))); back += more; m1 = max(m1, m3)
     every, at, x, y, row, W = list(pics()), {}, 0, 0, 0, 1024
     for n, _, _, _, w, h in sorted(every, key=lambda e: -e[5]):
         if x + w > W: x, y, row = 0, y + row, 0

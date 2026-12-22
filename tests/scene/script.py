@@ -11,10 +11,11 @@ def start(f):
     r = subprocess.run([sys.executable, sys.argv[1], str(f), '/disk/Programs/Games/Theseus.mvx --log'], capture_output=True, text=True, check=True)
     out.extend(r.stdout.splitlines())
 start(600)
-RUN, STEP, FAST, START, FORGET, FIELD, EXIT = (680, 406), (630, 444), (728, 444), (680, 482), (680, 520), (630, 558), (728, 558)
+RUN, STEP, FAST, START, FORGET, FIELD, MENU = (680, 406), (630, 444), (728, 444), (680, 482), (680, 520), (630, 558), (728, 558)
 AWAY = (400, 18)
+DESK, QUIT = (199, 248), (199, 416)
 T = 1500
-out.append(f'{T - 60} mouse -2000 -2000 0'); go(T - 50, *AWAY); shot(T - 5, '01-new')
+out.append(f'{T - 60} mouse -2000 -2000 0'); go(T - 50, *AWAY); shot(T, '00-title'); click(T + 5, *DESK); go(T + 14, *AWAY); shot(T + 30, '01-new'); T += 35
 click(T, *STEP); go(T + 9, *AWAY)
 for k in range(4): shot(T + 10 + k * 6, f'02-step{k}')
 T += 60; click(T, *FAST); click(T + 12, *FAST); click(T + 24, *RUN); go(T + 34, *AWAY); shot(T + 150, '03-search'); T += 1500
@@ -26,7 +27,7 @@ click(T, *RUN); go(T + 9, *AWAY); T += 1200; shot(T, '10-dragged-found')
 click(T + 5, *FIELD); go(T + 14, *AWAY); shot(T + 25, '11-dialog'); click(T + 30, 571, 250); click(T + 42, 250, 344); click(T + 54, 320, 418); go(T + 64, *AWAY); shot(T + 80, '12-empty8'); T += 90
 click(T, *RUN); go(T + 9, *AWAY); shot(T + 200, '13-run8'); key(T + 210, 44); shot(T + 230, '14-stop1'); shot(T + 260, '14-stop2'); T += 270
 click(T, 770, 18); go(T + 9, *AWAY); shot(T + 20, '19-sound'); drag(T + 25, (450, 252), (410, 252)); drag(T + 50, (490, 300), (430, 300)); go(T + 75, *AWAY); shot(T + 85, '20-quieter'); click(T + 90, 400, 376); T += 110
-click(T, *START); go(T + 9, *AWAY); shot(T + 25, '15-left'); click(T + 30, *EXIT); shot(T + 130, '16-exit'); T += 140
-start(T); T += 500; go(T - 50, *AWAY); shot(T, '17-again')                       # второй запуск: тот же стол с той же памятью
-click(T + 5, *FORGET); go(T + 14, *AWAY); shot(T + 30, '18-forgot'); click(T + 35, *EXIT); T += 140
+click(T, *START); go(T + 9, *AWAY); shot(T + 25, '15-left'); click(T + 30, *MENU); click(T + 50, *QUIT); shot(T + 150, '16-exit'); T += 160
+start(T); T += 500; T += 90; click(T, *DESK); go(T + 9, *AWAY); T += 25; shot(T, '17-again')                       # второй запуск: тот же стол с той же памятью
+click(T + 5, *FORGET); go(T + 14, *AWAY); shot(T + 30, '18-forgot'); click(T + 35, *MENU); click(T + 55, *QUIT); T += 160
 print('\n'.join(out)); print(T, file=sys.stderr)
