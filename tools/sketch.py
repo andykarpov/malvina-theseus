@@ -45,6 +45,18 @@ class Maze:
         return p
 
 
+class Level:
+    """Головоломка levels/NN.txt для рисунка: то же, что Maze после поиска."""
+    def __init__(s, i):
+        with open(os.path.join(OUT, '..', '..', 'levels', f'{i:02d}.txt')) as f: d = dict(l.rstrip().split(' = ') for l in f)
+        n = s.n = int(d['size']); xy = lambda c: (int(c) % n, int(c) // n)
+        s.w = {(*xy(c), k) for c, h in enumerate(d['walls']) for k in range(4) if int(h, 16) >> k & 1}
+        s.mem = {xy(c): 'nesw'.index(h) for c, h in enumerate(d['memory']) if h != '.'}; s.known = set(s.mem)
+        s.at, s.goal, s.dir = xy(d['start']), xy(d['cheese']), 1
+        s.free = [(*xy(int(v) // 4), int(v) % 4) for v in d['free'].split()]; s.marks = [xy(c) for c in d.get('marks', '').split()]
+        s.kind, s.limit, s.turns, s.solved = d['goal'], d.get('limit'), int(d['turns']), int(d['solved'])
+
+
 class Pen:
     def __init__(s, th): s.t, s.o, s.name = T[th], [], th
     def raw(s, x): s.o.append(x)
@@ -85,6 +97,21 @@ def cheese(p, x, y, k=1):
     p.path('M-24 4L16 -16Q26 -8 25 4Z', f); p.path('M-24 4H25V18H-24Z', f)
     for a, b, r in ((-10, 11, 3.6), (6, 10, 4.6), (18, 13, 2.6), (12, -5, 3)): p.circ(a, b, r, 'none' if p.name == 'blueprint' else '#d98a12', 1)
     p.end()
+
+
+def crumbs(p, x, y, k=1, got=False):
+    """крошки, которые надо собрать; собранные - только след"""
+    p.g(x, y, k); f = 'none' if got else 'url(#cheese)'; o = .45 if got else 1
+    for d in ('M-13 5L-6 -6L3 4Z', 'M3 -4L12 -9L14 1Z', 'M3 13L9 6L15 13Z'): p.path(d, f, 1.6, op=o)
+    p.end()
+
+
+def dome(p, x, y, k=1, left=None):
+    """сыр под колпаком; на бирке - сколько ходов ему ещё закрытым стоять"""
+    p.g(x, y, k)
+    p.raw(f'<path d="M-36 24V-4C-36 -44 36 -44 36 -4V24Z" fill="#dff1f5" fill-opacity=".42" stroke="{p.t["ink"]}" stroke-width="2"/>')
+    p.path('M-27 -2C-26 -20 -16 -27 -6 -28', sw=3, ink='#ffffff', op=.8); p.circ(0, -39, 5, 'url(#wall)', 1.6); p.rect(-42, 23, 84, 8, 'url(#wall)', 4, 1.6); p.end()
+    if left is not None: p.rect(x + 14 * k, y + 14 * k, 34, 21, 'url(#btn)', 6, 1.6); p.text(x + 14 * k + 17, y + 14 * k + 15.5, left, 13, anchor='middle')
 
 
 def bench(p):
@@ -198,6 +225,22 @@ def main(th='lab'):
     p = Pen(th); bench(p); head(p, 'Головоломка 7: Старая память', 'поле 5 × 5'); board(p, m2, free=(hold,), ghost=(2, 3, 1))
     panel(p, m2, 1, (('Сыр за', 'N ходов'), ('Перестановок', '1 из 2')), ['Пуск', 'Вернуть стенки', ('Подсказка', 'Меню')])
     p.text(PX + 16, 392, 'Жёлтую стенку можно', 12.5, p.t['dim'], bold=False); p.text(PX + 16, 410, 'переставить. Мышь помнит', 12.5, p.t['dim'], bold=False); p.text(PX + 16, 428, 'прежний лабиринт.', 12.5, p.t['dim'], bold=False); p.save('08-puzzle')
+
+    def puzzle(name, i, title, rows, notes, first=None, got=(), at=None, note=None, left=None, moved=0, open_=False):
+        v = Level(i); p = Pen(th); bench(p); head(p, f'Головоломка {i}: {title}', f'поле {v.n} × {v.n}'); q = BS / v.n; c = lambda a: (BX + (a[0] + .5) * q, BY + (a[1] + .5) * q)
+        if at: v.at = at
+        board(p, v, free=v.free, who=False)
+        for m in v.marks: crumbs(p, *c(m), q / 104 * 1.5, m in got)
+        if left is not None: dome(p, *c(v.goal), q / 104 * 1.05, left)
+        mouse(p, *c(v.at), q / 104 * .95)
+        panel(p, v, v.solved, rows, ['Пуск', 'Вернуть стенки', ('Подсказка', 'Меню')])
+        if note: p.text(PX + PW / 2, 392, note, 14, p.t['lamp'], 'middle')
+        for k, s in enumerate(notes): p.text(PX + 16, 414 + k * 17, s, 12, p.t['dim'], bold=False)
+        p.save(name)
+    puzzle('13-puzzle-crumbs', 8, 'Две крошки', (('Крошки', '1 из 2'), ('Перестановок', '0 из 1'), ('Ходов', '4')), ('Соберите крошки', 'по дороге к сыру.'), got=(Level(8).marks[0],))
+    puzzle('14-puzzle-dome', 9, 'Рано!', (('Колпак', '58 ходов'), ('Перестановок', '0 из 1'), ('Ходов', '0')), ('Колпак откроется через', '58 ходов: задержите', 'мышь.'), left='58')
+    puzzle('15-puzzle-fail', 9, 'Рано!', (('Колпак', '58 ходов'), ('Перестановок', '0 из 1'), ('Ходов', '16')), ('Переставьте стенку и', 'пустите мышь снова.'), left='42', note='Сыр ещё закрыт', at=Level(9).goal)
+    puzzle('16-puzzle-crumbs8', 21, 'Большой стол', (('Крошки', '0 из 3'), ('Перестановок', '0 из 1'), ('Ходов', '0')), ('Соберите крошки', 'по дороге к сыру.'))
 
     p = Pen(th); bench(p); head(p, 'Головоломки', 'решено 6 из 24')
     for i in range(24):
