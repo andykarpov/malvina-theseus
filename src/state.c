@@ -9,8 +9,8 @@ int st_save(const th_t *t, const st_opt *o, char *s)
 	int n = t->n * t->n;
 	for (int c = 0; c < n; c++) w[c] = "0123456789abcdef"[t->wall[c] & 15], m[c] = t->known[c] ? "nesw"[t->mem[c] & 3] : '.';
 	w[n] = m[n] = 0;
-	return snprintf(s, ST_MAX, "sounds = %d\nmusic = %d\nspeed = %d\nsize = %d\nstart = %d\ncheese = %d\nsolved = %d\nwalls = %s\nmemory = %s\n",
-	                o->loud, o->tune, o->speed + 1, t->n, o->start, t->cheese, t->solved, w, m);
+	return snprintf(s, ST_MAX, "puzzles = %ld\nsounds = %d\nmusic = %d\nspeed = %d\nsize = %d\nstart = %d\ncheese = %d\nsolved = %d\nwalls = %s\nmemory = %s\n",
+	                (long)o->won, o->loud, o->tune, o->speed + 1, t->n, o->start, t->cheese, t->solved, w, m);
 }
 
 static const char *value(const char *s, const char *name)               /* после «имя = » в начале строки */
@@ -22,7 +22,7 @@ static const char *value(const char *s, const char *name)               /* по�
 	}
 	return 0;
 }
-static int number(const char *s, const char *name, int lo, int hi, int no)
+static int number(const char *s, const char *name, long lo, long hi, int no)
 {
 	const char *v = value(s, name);
 	char *e;
@@ -33,6 +33,7 @@ static int number(const char *s, const char *name, int lo, int hi, int no)
 int st_load(th_t *t, st_opt *o, const char *s)
 {
 	th_t a;
+	o->won = (uint32_t)number(s, "puzzles", 0, 0xFFFFFFL, (int)o->won);
 	o->loud = number(s, "sounds", 0, 100, o->loud);
 	o->tune = number(s, "music", 0, 100, o->tune);
 	o->speed = number(s, "speed", 1, 3, o->speed + 1) - 1;

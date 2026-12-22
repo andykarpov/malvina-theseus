@@ -58,7 +58,7 @@ int main(void)
 	for (uint32_t s = 0; s < 400; s++) {                                    /* сохранение: туда и обратно; испорченное не роняет */
 		char a[ST_MAX], b[ST_MAX];
 		th_t u;
-		st_opt o = { 1, (int)(s % 3), 30, 40 }, p = { 0, 0, 80, 70 };
+		st_opt o = { 1, (int)(s % 3), 30, 40, s * 40503u & 0xFFFFFF }, p = { 0, 0, 80, 70, 0 };
 		th_init(&t, TH_MIN + (int)(s % 4));
 		th_maze(&t, s);
 		t.cheese = (uint8_t)(t.n * t.n - 1);
