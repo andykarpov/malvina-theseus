@@ -22,6 +22,7 @@ cmp -s $D/02-step0.png $D/02-step2.png && { echo 'FAIL: «Шаг» ничего 
 cmp -s $D/07-hover.png $D/08-wall.png && { echo 'FAIL: стенка не ставится'; exit 1; }
 cmp $D/15-left.png $D/17-again.png || { echo 'FAIL: второй запуск показывает другой стол'; exit 1; }
 cmp -s $D/17-again.png $D/18-forgot.png && { echo 'FAIL: «Забыть всё» ничего не меняет'; exit 1; }
-mtype -i $D/disk.img ::System/Settings/theseus.cfg
+CFG=$(mtype -i $D/disk.img ::System/Settings/theseus.cfg | tr -d '\r')
+echo "$CFG" | grep -q '^music = 40$' && echo "$CFG" | grep -q '^sounds = 50$' || { echo "FAIL: громкость не сохранена: $CFG"; exit 1; }
 python3 tests/scene/sound.py $D/midi.txt $D/sound.wav docs/music/table.mid
 echo "scene $L OK, $END кадров"

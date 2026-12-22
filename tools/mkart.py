@@ -103,6 +103,15 @@ def pics():
     yield 'lampon', lambda p: (p.circ(0, 0, 13, L['lamp'], 0, op=.3), p.circ(0, 0, 8, L['lamp'])), -14, -14, 28, 28
     for nm, w, h in (('wide', 188, 32), ('half', 91, 32), ('opt', 140, 36), ('big', 140, 40)):
         for st, c in (('', 'url(#btn)'), ('d', '#4a0c0a'), ('o', L['off'])): yield f'b{nm}{st}', (lambda p, w=w, h=h, c=c: p.rect(1, 1, w - 2, h - 2, c, 8)), 0, 0, w, h
+    def speaker(p, c):
+        if c: p.rect(1, 1, 42, 30, c, 8, 0)
+        p.g(20, 16); p.path('M-9 -4H-4L3 -10V10L-4 4H-9Z', L['text'], 1); p.path('M7 -5Q11 0 7 5M11 -9Q18 0 11 9', sw=2, ink=L['text']); p.end()
+    yield 'speaker', lambda p: speaker(p, None), 0, 0, 44, 32
+    yield 'speakerd', lambda p: speaker(p, L['off']), 0, 0, 44, 32
+    yield 'sounddlg', lambda p: p.rect(1, 1, 398, 248, 'url(#panel)', 12), 0, 0, 400, 250
+    yield 'track', lambda p: p.rect(1, 1, 200, 10, L['off'], 5), 0, 0, 202, 12
+    yield 'level', lambda p: p.rect(1, 1, 200, 10, 'url(#wall)', 5), 0, 0, 202, 12
+    yield 'knob', lambda p: p.circ(0, 0, 11, 'url(#wall)'), -13, -13, 26, 26
     yield 'dialog', lambda p: p.rect(1, 1, 498, 328, 'url(#panel)', 12), 0, 0, 500, 330
     for i, n in enumerate((5, 6, 7, 8)):
         for st, c in (('', L['off']), ('on', L['btn'][0])):

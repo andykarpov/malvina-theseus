@@ -25,6 +25,7 @@ drag(T, (78, 526), (286, 318)); drag(T + 30, (494, 110), (78, 110)); go(T + 55, 
 click(T, *RUN); go(T + 9, *AWAY); T += 1200; shot(T, '10-dragged-found')
 click(T + 5, *FIELD); go(T + 14, *AWAY); shot(T + 25, '11-dialog'); click(T + 30, 571, 250); click(T + 42, 250, 344); click(T + 54, 320, 418); go(T + 64, *AWAY); shot(T + 80, '12-empty8'); T += 90
 click(T, *RUN); go(T + 9, *AWAY); shot(T + 200, '13-run8'); key(T + 210, 44); shot(T + 230, '14-stop1'); shot(T + 260, '14-stop2'); T += 270
+click(T, 770, 18); go(T + 9, *AWAY); shot(T + 20, '19-sound'); drag(T + 25, (450, 252), (410, 252)); drag(T + 50, (490, 300), (430, 300)); go(T + 75, *AWAY); shot(T + 85, '20-quieter'); click(T + 90, 400, 376); T += 110
 click(T, *START); go(T + 9, *AWAY); shot(T + 25, '15-left'); click(T + 30, *EXIT); shot(T + 130, '16-exit'); T += 140
 start(T); T += 500; go(T - 50, *AWAY); shot(T, '17-again')                       # второй запуск: тот же стол с той же памятью
 click(T + 5, *FORGET); go(T + 14, *AWAY); shot(T + 30, '18-forgot'); click(T + 35, *EXIT); T += 140

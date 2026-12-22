@@ -47,7 +47,8 @@ enum { H_NONE, H_MOUSE, H_CHEESE };
 static int held, mx, my, px, py;                        /* что тянут; указатель; где нарисована мышь */
 static int ghost = -1;                                  /* клетка * 4 + сторона под указателем */
 static int down = -1;                                   /* нажатая кнопка */
-static int dlg, dsize, dfill;                           /* окно «Новое поле» */
+enum { W_NONE, W_FIELD, W_SOUND };
+static int dlg, dsize, dfill, slide;                    /* окно; выбор в «Новом поле»; какой ползунок тянут: 1 музыка, 2 звуки */
 static uint32_t frames, worst, late;                    /* для --log */
 
 /* ---------- звук: два потока, реле и всё остальное ---------- */
@@ -123,13 +124,13 @@ static int load_all(void)
 }
 
 /* ---------- кнопки ---------- */
-enum { B_RUN, B_STEP, B_FAST, B_START, B_FORGET, B_FIELD, B_EXIT, B_TABLE,
-       D_SIZE = B_TABLE, D_FILL = D_SIZE + 4, D_OK = D_FILL + 3, D_NO, B_N };
+enum { B_RUN, B_STEP, B_FAST, B_START, B_FORGET, B_FIELD, B_EXIT, B_SOUND, B_TABLE,
+       D_SIZE = B_TABLE, D_FILL = D_SIZE + 4, D_OK = D_FILL + 3, D_NO, D_DONE, B_N };
 static const struct { int16_t x, y, a; } BTN[B_N] = {
 	{ 586, 390, A_BWIDE }, { 586, 428, A_BHALF }, { 683, 428, A_BHALF }, { 586, 466, A_BWIDE }, { 586, 504, A_BWIDE },
-	{ 586, 542, A_BHALF }, { 683, 542, A_BHALF },
+	{ 586, 542, A_BHALF }, { 683, 542, A_BHALF }, { 750, 2, A_SPEAKER },
 	{ 180, 190, A_CARD0 }, { 294, 190, A_CARD1 }, { 408, 190, A_CARD2 }, { 522, 190, A_CARD3 },
-	{ 180, 326, A_BOPT }, { 330, 326, A_BOPT }, { 480, 326, A_BOPT }, { 250, 398, A_BBIG }, { 410, 398, A_BBIG },
+	{ 180, 326, A_BOPT }, { 330, 326, A_BOPT }, { 480, 326, A_BOPT }, { 250, 398, A_BBIG }, { 410, 398, A_BBIG }, { 330, 356, A_BBIG },
 };
 static const char *label(int b)
 {
@@ -148,7 +149,8 @@ static const char *label(int b)
 	case D_FILL: return T("Пустое", "Empty");
 	case D_FILL + 1: return T("Случайное", "Random");
 	case D_FILL + 2: return T("Как было", "As it was");
-	case D_OK: return T("Готово", "OK");
+	case B_SOUND: return "";
+	case D_OK: case D_DONE: return T("Готово", "OK");
 	default: return T("Отмена", "Cancel");
 	}
 }
@@ -156,7 +158,8 @@ static mv_rect_t brect(int b) { mv_rect_t r = { BTN[b].x, BTN[b].y, art[BTN[b].a
 static int inside(const mv_rect_t *r, int x, int y) { return x >= r->x && y >= r->y && x < r->x + r->w && y < r->y + r->h; }
 static int button_at(int x, int y)
 {
-	for (int b = dlg ? B_TABLE : 0; b < (dlg ? B_N : B_TABLE); b++) { mv_rect_t r = brect(b); if (inside(&r, x, y)) return b; }
+	static const uint8_t FROM[4] = { 0, B_TABLE, D_DONE, B_N };             /* кнопки стола и окон */
+	for (int b = FROM[dlg]; b < (dlg ? FROM[dlg + 1] : B_TABLE); b++) { mv_rect_t r = brect(b); if (inside(&r, x, y)) return b; }
 	return -1;
 }
 
@@ -241,7 +244,7 @@ static void table(void)
 	line(1, T("Знает клеток", "Cells known"), know, m);
 	if (last) line(2, T("Прошлый забег", "Last run"), last, 0);
 	if (note) say(f14, PX + 106, 382, note, LAMP, 1);
-	for (int b = 0; b < B_TABLE; b++) button(b);
+	for (int b = 0; b < B_SOUND; b++) button(b);
 }
 static void paint(int x, int y, int w, int h)
 {
@@ -258,14 +261,31 @@ static void paint(int x, int y, int w, int h)
 		char s[32];
 		snprintf(s, sizeof s, T("Стол %d × %d", "Table %d × %d"), t.n, t.n);
 		say(f16, 16, 24, T("Тесей", "Theseus"), TEXT, 0);
-		say(f14, 784, 24, s, DIM, 2);
+		say(f14, 740, 24, s, DIM, 2);
+		button(B_SOUND);
 	}
 	table();
-	if (dlg) {
-		mv_fill(back, &r, 0x73000000u);
+	if (dlg) mv_fill(back, &r, 0x73000000u);
+	if (dlg == W_SOUND) {
+		pic(A_SOUNDDLG, 200, 170);
+		say(f20, 400, 206, T("Звук", "Sound"), TEXT, 1);
+		for (int i = 0; i < 2; i++) {
+			int sy = 252 + i * 48, v = i ? opt.loud : opt.tune;
+			char s[8];
+			snprintf(s, sizeof s, "%d", v);
+			say(f14, 230, sy + 5, i ? T("Звуки", "Sounds") : T("Музыка", "Music"), TEXT, 0);
+			say(f14, 582, sy + 5, s, DIM, 2);
+			pic(A_TRACK, 329, sy - 6);
+			mv_rect_t l = { art[A_LEVEL].x, art[A_LEVEL].y, 2 * v + 1, 12 };
+			if (v && meets(329, sy - 6, l.w, 12)) mv_blend(back, 329, sy - 6, sheet, &l);
+			pic(A_KNOB, 330 + 2 * v, sy);
+		}
+		button(D_DONE);
+	}
+	if (dlg == W_FIELD) {
 		pic(A_DIALOG, 150, 130);
 		say(f20, 400, 168, T("Новое поле", "New field"), TEXT, 1);
-		for (int b = B_TABLE; b < B_N; b++) button(b);
+		for (int b = B_TABLE; b < D_DONE; b++) button(b);
 	}
 	mv_clip(back, 0);
 	mv_copy(scr, x, y, back, &r);
@@ -399,9 +419,11 @@ static void act(int b)
 	case B_FAST: speed = (speed + 1) % 3; paint_button(b); break;
 	case B_START: place(start); paint_all(); break;
 	case B_FORGET: th_forget(&t); last = 0; place(start); paint_all(); break;
-	case B_FIELD: run = 0; dlg = 1; dsize = kind; dfill = 1; ghost = -1; paint_all(); break;
+	case B_FIELD: run = 0; dlg = W_FIELD; dsize = kind; dfill = 1; ghost = -1; paint_all(); break;
 	case B_EXIT: quit = 1; break;
 	case D_OK: dlg = 0; field(TH_MIN + dsize, dfill); paint_all(); cfg_write(); break;
+	case B_SOUND: run = 0; dlg = W_SOUND; ghost = -1; paint_all(); break;
+	case D_DONE: dlg = 0; paint_all(); cfg_write(); break;
 	case D_NO: dlg = 0; paint_all(); break;
 	default:
 		if (b < D_FILL) dsize = b - D_SIZE;
@@ -422,11 +444,21 @@ static int slot_at(int x, int y)                        /* место стенк
 	if (d == TH_W) return (c - 1) * 4 + TH_E;
 	return c * 4 + d;
 }
+static void slider(int x)
+{
+	int v = (x - 330) / 2, *to = slide == 1 ? &opt.tune : &opt.loud;
+	v = v < 0 ? 0 : v > 100 ? 100 : v;
+	if (*to == v) return;
+	*to = v;
+	if (slide == 1) mus_volume(v);
+	paint(316, 238 + (slide - 1) * 48, 272, 28);
+}
 static int close_to(int x, int y, int ax, int ay) { return abs(x - ax) < q * 3 / 8 && abs(y - ay) < q * 3 / 8; }
 static void press(int x, int y)
 {
 	int s;
 	if ((down = button_at(x, y)) >= 0) { paint_button(down); return; }
+	if (dlg == W_SOUND && x >= 316 && x <= 544) for (int i = 0; i < 2; i++) if (abs(y - 252 - i * 48) <= 14) { slide = i + 1; slider(x); }
 	if (dlg) return;
 	if ((s = slot_at(x, y)) >= 0) {
 		int c = s / 4, d = s & 3;
@@ -449,6 +481,7 @@ static void release(int x, int y)
 {
 	int b = down, c = cell_at(x, y);
 	down = -1;
+	if (slide) { if (slide == 2) sound(S_WALL, 200); slide = 0; return; }
 	if (b >= 0) { paint_button(b); if (button_at(x, y) == b) act(b); return; }
 	if (!held) return;
 	if (held == H_MOUSE) { if (c >= 0 && c != t.cheese) start = c; held = H_NONE; place(c >= 0 && c != t.cheese ? c : t.at); }
@@ -459,6 +492,7 @@ static void moved(int x, int y)
 {
 	int ox = mx, oy = my, s;
 	mx = x; my = y;
+	if (slide) { slider(x); return; }
 	if (held == H_MOUSE) { ox = px; oy = py; pose(); paint_mouse(ox, oy); return; }
 	if (held == H_CHEESE) {
 		int l = ox < x ? ox : x, u = oy < y ? oy : y;
@@ -472,7 +506,8 @@ static void moved(int x, int y)
 }
 static void key(uint32_t k)
 {
-	if (held) return;
+	if (held || slide) return;
+	if (dlg == W_SOUND) { if (k == 0x28 || k == 0x29) act(D_DONE); return; }
 	if (dlg) { if (k == 0x28) act(D_OK); else if (k == 0x29) act(D_NO); return; }
 	if (k == 0x2C) act(B_RUN);                              /* пробел */
 	else if (k == 0x4F) act(B_STEP);                        /* вправо */
