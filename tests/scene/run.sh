@@ -1,0 +1,23 @@
+#!/bin/sh
+# Стол в эмуляторе, мышью: кадры build/scene/*.png (run.sh en - build/scene-en). Образ - копия готового демо-образа SDK.
+set -e
+cd "$(dirname "$0")/../.."
+SDK=$(realpath "${SDK:-../karabas-go-core-malvina/sdk}")
+make -s image SDK="$SDK" >/dev/null
+L=${1:-ru}
+D=build/scene; [ "$L" = ru ] || D=build/scene-$L
+mkdir -p $D; rm -f -- $D/*.png
+export MTOOLS_SKIP_CHECK=1
+cp build/theseus.img $D/disk.img
+mtype -i $D/disk.img ::System/Settings/locale.cfg | sed "s/^lang = .*/lang = $L/" > $D/locale.cfg
+mcopy -o -i $D/disk.img $D/locale.cfg ::System/Settings/locale.cfg
+echo "run = /disk/Programs/Terminal.mvx" > $D/autostart.cfg
+mcopy -o -i $D/disk.img $D/autostart.cfg ::System/Settings/autostart.cfg
+END=$(python3 tests/scene/script.py "$SDK/tools/typekeys.py" 2>&1 >$D/keys.txt)
+(cd $D && timeout 280 "$SDK/../src/emu/build/malvina-emu" --rom "$SDK/../build/sdk/loader.rom" --disk disk.img \
+	--frames $END --script keys.txt --quiet > emu.log 2>&1) || { tail $D/emu.log; exit 1; }
+if grep -i 'panic\|illegal\|crash' $D/emu.log; then exit 1; fi
+cmp $D/14-stop1.png $D/14-stop2.png || { echo 'FAIL: после «Стоп» что-то движется'; exit 1; }
+cmp -s $D/02-step0.png $D/02-step2.png && { echo 'FAIL: «Шаг» ничего не двигает'; exit 1; }
+cmp -s $D/07-hover.png $D/08-wall.png && { echo 'FAIL: стенка не ставится'; exit 1; }
+echo "scene $L OK, $END кадров"

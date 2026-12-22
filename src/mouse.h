@@ -25,5 +25,7 @@ void th_forget(th_t *t);                                /* память чист
 void th_place(th_t *t, int cell);                       /* мышь в клетку, новый забег */
 int  th_wall(th_t *t, int cell, int dir, int on);       /* поставить / убрать; 0 - край поля, менять нельзя */
 int  th_step(th_t *t);                                  /* одна попытка: TH_MOVE, TH_BUMP, TH_CHEESE */
+void th_maze(th_t *t, uint32_t seed);                   /* случайные стенки: дойти можно отовсюду, есть и обходы; память чистая */
+void th_resize(th_t *t, int n);                         /* другое поле, стенки общей части остаются; память чистая */
 int  th_dist(const th_t *t, int from, int to);          /* кратчайший путь в ходах; -1 - не дойти */
 #endif

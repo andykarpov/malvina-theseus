@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Рисунки игры из кода эскизов: Theseus.dat (фон RGB565 и лист ARGB4444 с дизерингом, полосами, сжато), art.c, art.h.
+PNG системой не читаем: на 68000 это 26 секунд.
+usage: mkart.py КАТАЛОГ | mkart.py icon ФАЙЛ.png"""
+import io, os, struct, subprocess, sys, zlib
+import numpy as np
+from PIL import Image
+import sketch as S
+from sketch import Pen, T
+
+Q = [520 // n for n in (5, 6, 7, 8)]                            # сторона клетки поля
+R = [184 // n for n in (5, 6, 7, 8)]                            # и клетки панели реле
+L = T['lab']
+L.update(cell='#eeddbb', slot='#bbaa77', off='#443322')          # ровные цвета - точно на сетке ARGB4444, без узора дизеринга
+
+
+BAND = 32                                                       # строк в полосе
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
+
+
+def pixels(p, w, h):
+    s = subprocess.run(['rsvg-convert'], input=p.svg(w, h).encode(), capture_output=True, check=True).stdout
+    return np.asarray(Image.open(io.BytesIO(s)).convert('RGBA')).astype(int)
+
+
+def quant(v, bits):
+    d = BAYER[np.ix_(np.arange(v.shape[0]) & 3, np.arange(v.shape[1]) & 3)]
+    return (v * ((1 << bits) - 1) * 16 + d * 255) // (255 * 16)          # точный цвет остаётся точным
+
+
+def to565(a): return quant(a[..., 0], 5) << 11 | quant(a[..., 1], 6) << 5 | quant(a[..., 2], 5)
+def to4444(a):
+    al = (a[..., 3] * 15 + 127) // 255
+    return np.where(al == 0, 0, al << 12 | quant(a[..., 0], 4) << 8 | quant(a[..., 1], 4) << 4 | quant(a[..., 2], 4))
+
+
+def pack(w):
+    """слово n < 8000h: n слов как есть; 8000h | n, отступ: повтор n слов"""
+    out, lit, seen, i, n = [], [], {}, 0, len(w)
+    while i < n:
+        best = off = 0; k = tuple(w[i:i + 3])
+        for j in seen.get(k, ())[-8:] if len(k) == 3 else ():
+            if i - j > 0xffff: continue
+            m = 3
+            while i + m < n and m < 0x7fff and w[j + m] == w[i + m]: m += 1
+            if m > best: best, off = m, i - j
+        if best:
+            if lit: out += [len(lit)] + lit; lit = []
+            out += [0x8000 | best, off]
+        else: lit.append(w[i])
+        for q in range(i, min(i + max(best, 1), n - 2)): seen.setdefault(tuple(w[q:q + 3]), []).append(q)
+        i += max(best, 1)
+    return out + ([len(lit)] + lit if lit else [])
+
+
+def unpack(p):
+    o, i = [], 0
+    while i < len(p):
+        c = p[i]; i += 1
+        if c & 0x8000:
+            for _ in range(c & 0x7fff): o.append(o[-p[i]])
+            i += 1
+        else: o += p[i:i + c]; i += c
+    return o
+
+
+def bands(px):
+    """полосы: слово длины, сжатые слова"""
+    out, most = [], 0
+    for y in range(0, len(px), BAND):
+        w = px[y:y + BAND].ravel().tolist(); z = pack(w); assert unpack(z) == w and len(z) < 0x10000
+        out += [len(z)] + z; most = max(most, len(z))
+    return out, most
+
+
+def png(p, w, h, path): subprocess.run(['rsvg-convert', '-o', path], input=p.svg(w, h).encode(), check=True)
+
+
+def icon(path):
+    p = Pen('lab'); p.g(0, 0, .5); p.rect(3, 3, 90, 90, L['bg2'], 20, 4); p.path('M14 22H60V50', sw=8, ink='#e0a63a')
+    S.mouse(p, 42, 66, .82); S.cheese(p, 74, 30, .55); p.end(); png(p, 48, 48, path)
+
+
+def pics():
+    """имя, рисунок, x, y, w, h: начало координат - точка, за которую картинку ставят"""
+    for i, q in enumerate(Q):
+        k, t = q / 104, max(8, 11 * q / 104); h = q // 2
+        yield f'cell{i}', (lambda p, q=q, k=k: p.rect(3, 3, q - 6, q - 6, L['cell'], 8 * k, 1, L['slot'])), 0, 0, q, q
+        for nm, f in (('wall', lambda p, r, t: p.rect(*r, 'url(#wall)', t / 3, 1.4)), ('ghost', lambda p, r, t: p.raw(
+                f'<rect x="{r[0]}" y="{r[1]}" width="{r[2]}" height="{r[3]}" rx="3" fill="{L["lamp"]}" fill-opacity=".4" stroke="{L["ink"]}" stroke-width="2" stroke-dasharray="5 4"/>'))):
+            yield f'{nm}h{i}', (lambda p, f=f, q=q, t=t: f(p, (2, -t / 2, q - 4, t), t)), 0, -8, q, 16
+            yield f'{nm}v{i}', (lambda p, f=f, q=q, t=t: f(p, (-t / 2, 2, t, q - 4), t)), -8, 0, 16, q
+        yield f'cheese{i}', (lambda p, k=k: S.cheese(p, 0, 0, k * 1.1)), -h, -h, 2 * h, 2 * h
+        for d in range(4): yield f'arrow{i}{d}', (lambda p, d=d, q=q: S.arrow(p, 0, 0, d, q * .27, L['arrow'], .55)), -h, -h, 2 * h, 2 * h
+        m = int(70 * k) + 2
+        for a in range(8): yield f'mouse{i}{a}', (lambda p, a=a, k=k: S.mouse(p, 0, 0, k * .95, (a - 2) * 45)), -m, -m, 2 * m, 2 * m
+    for i, r in enumerate(R):
+        for nm, c in (('off', L['off']), ('on', L['lamp'])): yield f'relay{nm}{i}', (lambda p, r=r, c=c: p.rect(1.5, 1.5, r - 3, r - 3, c, 3, 1)), 0, 0, r, r
+        for d in range(4):
+            for nm, c in (('lit', L['lamp']), ('ink', L['ink'])): yield f'{nm}{i}{d}', (lambda p, d=d, r=r, c=c: S.arrow(p, r / 2, r / 2, d, r * .27, c)), 0, 0, r, r
+    yield 'dot', lambda p: p.circ(0, 0, 3, L['lamp'], 0), -4, -4, 8, 8
+    yield 'lampoff', lambda p: p.circ(0, 0, 8, L['off']), -14, -14, 28, 28
+    yield 'lampon', lambda p: (p.circ(0, 0, 13, L['lamp'], 0, op=.3), p.circ(0, 0, 8, L['lamp'])), -14, -14, 28, 28
+    for nm, w, h in (('wide', 188, 32), ('half', 91, 32), ('opt', 140, 36), ('big', 140, 40)):
+        for st, c in (('', 'url(#btn)'), ('d', '#4a0c0a'), ('o', L['off'])): yield f'b{nm}{st}', (lambda p, w=w, h=h, c=c: p.rect(1, 1, w - 2, h - 2, c, 8)), 0, 0, w, h
+    yield 'dialog', lambda p: p.rect(1, 1, 498, 328, 'url(#panel)', 12), 0, 0, 500, 330
+    for i, n in enumerate((5, 6, 7, 8)):
+        for st, c in (('', L['off']), ('on', L['btn'][0])):
+            def card(p, n=n, c=c):
+                p.rect(1, 1, 96, 116, c, 8); q = 70 / n
+                for j in range(n + 1): p.path(f'M{14+j*q:.1f} 12V82M14 {12+j*q:.1f}H84', sw=1.2, ink=L['lamp'])
+            yield f'card{i}{st}', card, 0, 0, 98, 118
+
+
+def main(out):
+    p = Pen('lab'); S.bench(p); p.rect(-4, -4, 808, 40, 'url(#panel)')
+    p.rect(S.BX - 13, S.BY - 13, S.BS + 26, S.BS + 26, L['table'], 12); p.rect(S.PX, 46, S.PW, 544, 'url(#panel)', 10)
+    back, m1 = bands(to565(pixels(p, 800, 600)))
+    every, at, x, y, row, W = list(pics()), {}, 0, 0, 0, 1024
+    for n, _, _, _, w, h in sorted(every, key=lambda e: -e[5]):
+        if x + w > W: x, y, row = 0, y + row, 0
+        at[n] = x, y; x += w; row = max(row, h)
+    H = y + row; p = Pen('lab')
+    for n, f, ox, oy, w, h in every:
+        p.raw(f'<svg x="{at[n][0]}" y="{at[n][1]}" width="{w}" height="{h}" viewBox="{ox} {oy} {w} {h}">'); f(p); p.raw('</svg>')
+    pics2, m2 = bands(to4444(pixels(p, W, H))); body = np.array(back + pics2, dtype='>u2').tobytes()
+    with open(os.path.join(out, 'Theseus.dat'), 'wb') as f: f.write(struct.pack('>I', zlib.crc32(body)) + body)
+    with open(os.path.join(out, 'art.h'), 'w') as f:
+        f.write('#include <stdint.h>\nstruct art { int16_t x, y, w, h, ox, oy; };\nenum {\n' + ''.join(f'\tA_{e[0].upper()},\n' for e in every)
+                + f'\tA_N }};\nextern const struct art art[A_N];\n#define SHEET_W {W}\n#define SHEET_H {H}\n#define BAND {BAND}\n#define PACK_MAX {max(m1, m2)}\n#define ART_ID 0x{zlib.crc32(body):08x}u\n#define A_KIND (A_CELL1 - A_CELL0)      /* картинок на один размер поля */\n#define A_RKIND (A_RELAYOFF1 - A_RELAYOFF0)\n')
+    with open(os.path.join(out, 'art.c'), 'w') as f:
+        f.write('#include "art.h"\nconst struct art art[A_N] = {\n' + ''.join(f'\t{{ {at[n][0]}, {at[n][1]}, {w}, {h}, {ox}, {oy} }},\n' for n, _, ox, oy, w, h in every) + '};\n')
+    print(f'art: {len(every)} картинок, лист {W} x {H}, Theseus.dat {len(body) // 1024} КБ')
+
+
+if __name__ == '__main__': icon(sys.argv[2]) if sys.argv[1] == 'icon' else main(sys.argv[1])

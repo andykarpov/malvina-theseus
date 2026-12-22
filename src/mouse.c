@@ -48,6 +48,39 @@ int th_wall(th_t *t, int cell, int dir, int on)
 	return 1;
 }
 
+void th_maze(th_t *t, uint32_t seed)
+{
+	uint8_t st[TH_MAX * TH_MAX], seen[TH_MAX * TH_MAX] = { 0 };
+	int n = t->n * t->n, k = 0;
+#define RND(m) ((int)(((seed = seed * 1664525u + 1013904223u) >> 16) % (uint32_t)(m)))
+	for (int c = 0; c < n; c++) for (int d = 0; d < 4; d++) th_wall(t, c, d, 1);
+	seen[0] = 1;
+	st[k++] = 0;
+	while (k) {
+		int c = st[k - 1], go[4], m = 0;
+		for (int d = 0; d < 4; d++) { int o = next(t, c, d); if (o >= 0 && !seen[o]) go[m++] = d; }
+		if (!m) { k--; continue; }
+		int d = go[RND(m)], o = next(t, c, d);
+		th_wall(t, c, d, 0);
+		seen[o] = 1;
+		st[k++] = (uint8_t)o;
+	}
+	for (int i = 0; i < t->n; i++) { int c = RND(n); th_wall(t, c, RND(4), 0); }
+#undef RND
+	th_forget(t);
+}
+
+void th_resize(th_t *t, int n)
+{
+	th_t was = *t;
+	th_init(t, n);
+	for (int c = 0; c < was.n * was.n; c++) {
+		int x = c % was.n, y = c / was.n;
+		for (int d = 0; d < 4; d++)
+			if (was.wall[c] >> d & 1 && next(&was, c, d) >= 0 && x < t->n && y < t->n) th_wall(t, y * t->n + x, d, 1);
+	}
+}
+
 int th_step(th_t *t)
 {
 	int c = t->at, d;

@@ -44,6 +44,15 @@ int main(void)
 		printf("%dx%d: first %u (max %u), second %u, shortest %u; relearned %u of %u\n", n, n,
 		       sum1 / done, worst, sum2 / done, best / done, relearn, done);
 	}
+	for (int n = TH_MIN; n <= TH_MAX; n++) for (uint32_t s = 0; s < 300; s++) {     /* случайное поле связно; размер меняется туда и обратно */
+		th_init(&t, n);
+		th_maze(&t, s);
+		for (int c = 1; c < n * n; c++) CHECK(th_dist(&t, 0, c) > 0);
+		th_t a = t;
+		th_resize(&t, TH_MAX);
+		th_resize(&t, n);
+		for (int c = 0; c < n * n; c++) CHECK(t.wall[c] == a.wall[c]);
+	}
 	th_init(&t, 5);
 	CHECK(!th_wall(&t, 0, TH_N, 0) && th_wall(&t, 0, TH_E, 1) && (t.wall[1] >> TH_W & 1));
 	puts("rules OK");
