@@ -8,7 +8,7 @@
 ```
 make            # build/Theseus.mvx, нужен SDK Malvina в ../karabas-go-core-malvina/sdk
 make check      # правила мыши
-make image      # build/theseus.img: диск Malvina OS с игрой
+make card       # build/card/malvina: скопировать на карту SD2 в /malvina
 make scene      # стол в эмуляторе, мышью
 make sketches   # эскизы, нужен rsvg-convert
 ```

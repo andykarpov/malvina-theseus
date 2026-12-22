@@ -21,17 +21,22 @@ build/music_data.c: tools/mkmusic.py
 build/main.o build/mouse.o build/state.o build/art.o: Makefile src/mouse.h src/state.h src/music.h build/art.h
 build/music.o build/music_data.o: src/music.h
 
-# готовый демо-образ SDK (сам не пересобирается) + игра
-G := ::System/Games
-image: build/$(PROG).mvx
-	cp $(DEMO) build/theseus.img
-	MTOOLS_SKIP_CHECK=1 mcopy -o -i build/theseus.img build/$(PROG).mvx ::Programs/Games/$(PROG).mvx
-	MTOOLS_SKIP_CHECK=1 mcopy -o -i build/theseus.img build/Theseus.dat $(G)/Theseus.dat
-	MTOOLS_SKIP_CHECK=1 mcopy -o -i build/theseus.img ru.cat ::System/Locale/ru/theseus.cat
+# Игра ставится «Каталогом программ» на SD2, в образ системы не входит. Здесь то же руками: build/card - что лежит на карте,
+# build/sd2.img - карта с этим; build/system.img - готовый демо-образ SDK как есть (сам не пересобирается).
+C := build/card/malvina
+card: build/$(PROG).mvx build/Theseus.dat
+	mkdir -p $(C)/Programs/Games $(C)/System/Games $(C)/System/Locale/ru
+	cp build/$(PROG).mvx $(C)/Programs/Games/
+	cp build/Theseus.dat $(C)/System/Games/
+	cp ru.cat $(C)/System/Locale/ru/theseus.cat
+image: card
+	cp $(DEMO) build/system.img
+	truncate -s 0 build/sd2.img && truncate -s 64M build/sd2.img && mkfs.fat -F 32 build/sd2.img >/dev/null
+	MTOOLS_SKIP_CHECK=1 mcopy -s -i build/sd2.img build/card/malvina ::
 check:
 	tests/rules/run.sh
 scene:
 	tests/scene/run.sh
 sketches:
 	python3 tools/sketch.py
-.PHONY: image check scene sketches
+.PHONY: card image check scene sketches
